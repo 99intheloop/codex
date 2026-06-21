@@ -213,6 +213,37 @@ async fn apply_role_preserves_unspecified_keys() {
 }
 
 #[tokio::test]
+async fn apply_role_without_model_field_preserves_runtime_assigned_model() {
+    let (home, mut config) = test_config_with_cli_overrides(Vec::new()).await;
+    // build_agent_spawn_config sets config.model directly, not via a config layer.
+    config.model = Some("runtime-model".to_string());
+    let role_path = write_role_config(
+        &home,
+        "no-model-role.toml",
+        "developer_instructions = \"Stay focused\"",
+    )
+    .await;
+    config.agent_roles.insert(
+        "custom".to_string(),
+        AgentRoleConfig {
+            description: None,
+            config_file: Some(role_path),
+            nickname_candidates: None,
+        },
+    );
+
+    apply_role_to_config(&mut config, Some("custom"))
+        .await
+        .expect("custom role should apply");
+
+    assert_eq!(
+        config.model.as_deref(),
+        Some("runtime-model"),
+        "model must survive role application when the role TOML has no model field"
+    );
+}
+
+#[tokio::test]
 async fn apply_role_reports_explicit_service_tier() {
     let (home, mut config) = test_config_with_cli_overrides(Vec::new()).await;
     let role_path = write_role_config(

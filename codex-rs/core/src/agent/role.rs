@@ -69,12 +69,14 @@ async fn apply_role_to_config_inner(
     {
         return Ok(());
     }
+    let preserve_current_model = role_layer_toml.get("model").is_none();
     let preserve_current_provider = role_layer_toml.get("model_provider").is_none();
     let preserve_current_service_tier = role_layer_toml.get("service_tier").is_none();
 
     *config = reload::build_next_config(
         config,
         role_layer_toml,
+        preserve_current_model,
         preserve_current_provider,
         preserve_current_service_tier,
     )
@@ -132,6 +134,7 @@ mod reload {
     pub(super) async fn build_next_config(
         config: &Config,
         role_layer_toml: TomlValue,
+        preserve_current_model: bool,
         preserve_current_provider: bool,
         preserve_current_service_tier: bool,
     ) -> anyhow::Result<Config> {
@@ -143,6 +146,7 @@ mod reload {
             merged_config,
             reload_overrides(
                 config,
+                preserve_current_model,
                 preserve_current_provider,
                 preserve_current_service_tier,
             ),
@@ -200,11 +204,15 @@ mod reload {
 
     fn reload_overrides(
         config: &Config,
+        preserve_current_model: bool,
         preserve_current_provider: bool,
         preserve_current_service_tier: bool,
     ) -> ConfigOverrides {
         ConfigOverrides {
             cwd: Some(config.cwd.to_path_buf()),
+            model: preserve_current_model
+                .then(|| config.model.clone())
+                .flatten(),
             model_provider: preserve_current_provider.then(|| config.model_provider_id.clone()),
             service_tier: preserve_current_service_tier.then(|| config.service_tier.clone()),
             codex_linux_sandbox_exe: config.codex_linux_sandbox_exe.clone(),
